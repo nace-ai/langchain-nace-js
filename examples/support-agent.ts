@@ -173,7 +173,7 @@ async function main(): Promise<void> {
 
   const gate = naceAutoModeMiddleware({
     tools: [deleteTicket, clickButton, readTicket],
-    classifier: new NaceClassifier({ model: "drex-max" }),
+    classifier: new NaceClassifier({ model: "drex-latest" }),
     screenshots: true,
   });
 

@@ -59,7 +59,7 @@ Looking for Python? The `langchain-nace` package is on [PyPI](https://pypi.org/p
 import { NaceClassifier } from "@nace-ai/langchain-nace";
 
 const classifier = new NaceClassifier({
-  // model: "drex-max" by default
+  model: "drex-latest",
   questions: {
     refund: { type: "noul", instructions: "Is the customer asking for a refund?" },
     team: {
@@ -124,12 +124,11 @@ What behaves differently, on purpose:
 
 ## Models
 
-| Model                    | Reads                 | Questions per request |
-| ------------------------ | --------------------- | --------------------- |
-| **`drex-max`** (default) | text, JSON and images | up to 512             |
-| `drex-v2.0`              | text and JSON         | up to 512             |
+| Model                           | Reads                 | Questions per request |
+| ------------------------------- | --------------------- | --------------------- |
+| **`drex-latest`** (recommended) | text, JSON and images | up to 512             |
 
-Any other model id is sent as given (`drex-v1.5`, `drex-latest`, and models released later). Drex enforces each model's limits, and its errors say what to change. Pin a model with `model` or `NACE_DEFAULT_DECISION_MODEL`. The package default moves to the newest flagship with each Drex release, so pin one if you need results that never change.
+`drex-latest` is the alias for the current Drex model, `drex-max-v1.2`. The package default is still `drex-max`, a retired id; `drex-v2.0` and `drex-v1.5` are retired too, and Drex answers all three with `drex-max-v1.2`. Any other model id is sent as given (including models released later). Drex enforces each model's limits, and its errors say what to change. Pin a model with `model` or `NACE_DEFAULT_DECISION_MODEL`. The package default moves to the newest flagship with each Drex release, so pin one if you need results that never change.
 
 ## Images (Drex Max)
 
@@ -270,7 +269,7 @@ const router = naceModelRouterMiddleware({
   },
   instructions: "Pick the cheapest model that can do this safely.",
 });
-const gate = naceAutoModeMiddleware({ screenshots: true }); // drex-max reads the screenshots
+const gate = naceAutoModeMiddleware({ model: "drex-latest", screenshots: true }); // reads the screenshots
 
 const agent = createAgent({
   model: "anthropic:claude-haiku-5-5",

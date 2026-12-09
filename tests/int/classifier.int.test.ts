@@ -161,6 +161,10 @@ describe.skipIf(!KEY)("Drex contract", () => {
     });
 
     it("uses drex-max by default, so images work with no model given", async () => {
+      const client = new NaceClient({ apiKey: KEY, ...(BASE_URL ? { baseURL: BASE_URL } : {}) });
+      const card = (await client.models.list()).find((m) => m.name === "drex-max");
+      // A retired drex-max is answered by the model the catalog names in alias_for.
+      const served = card?.alias_for ?? "drex-max";
       const classifier = new NaceClassifier({
         apiKey: KEY,
         baseUrl: BASE_URL,
@@ -168,7 +172,7 @@ describe.skipIf(!KEY)("Drex contract", () => {
       });
       const r = await classifier.invoke("One image.", { images: [RED] });
       expect(classifier.model).toBe("drex-max");
-      expect(r.model).toBe("drex-max");
+      expect(r.model).toBe(served);
       expect(r.nouls.red!.noul).toBeGreaterThan(0.7);
     });
   });
@@ -284,7 +288,8 @@ describe.skipIf(!KEY)("Drex contract", () => {
       const listed = (await client.models.list())
         .filter((m) => !m.description.startsWith("Retired"))
         .map((m) => m.name);
-      expect(listed).toContain("drex-v2.0");
+      // drex-latest is the one id Drex always lists; pinned versions come and go.
+      expect(listed).toContain("drex-latest");
       for (const name of listed) {
         const r = await live(name, {
           questions: { refund: { type: "noul", instructions: "Refund request?" } },

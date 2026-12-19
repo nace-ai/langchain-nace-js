@@ -146,12 +146,13 @@ function providerHeaders(baseUrl: string, headers?: HeadersInit): Headers {
  */
 export function attributedFetch(
   inner: typeof fetch,
+  clientName: string = CLIENT_NAME,
 ): (input: string, init?: RequestInit) => Promise<Response> {
   // nace-sdk sets `User-Agent: nace-sdk/<version>` after merging our headers,
   // so the attribution `User-Agent` is set here, on the way out.
   return (input, init) => {
     const outgoing = providerHeaders(input, init?.headers);
-    outgoing.set("User-Agent", CLIENT_NAME);
+    outgoing.set("User-Agent", clientName);
     // Do not let fetch forward provider-specific headers through a redirect.
     // Use the final API URL explicitly instead.
     return inner(input, { ...init, headers: outgoing, redirect: "error" });
@@ -344,7 +345,7 @@ export class NaceClassifier extends Runnable<
     const inner = fields.fetch ?? ((input, init) => globalThis.fetch(input, init));
     // The attribution `User-Agent` and the redirect refusal live in
     // `attributedFetch`, on the way out of the SDK.
-    const withUserAgent = attributedFetch(inner);
+    const withUserAgent = attributedFetch(inner, this.clientName);
 
     let client: NaceClient;
     try {
@@ -357,7 +358,7 @@ export class NaceClassifier extends Runnable<
         // failed attempt; `timeout` bounds each attempt and `maxRetries` their
         // number, so the budget is turned off.
         retry: { maxRetries: this.maxRetries, timeoutMs: null },
-        clientInfo: CLIENT_NAME,
+        clientInfo: this.clientName,
         defaultHeaders: headers,
         dangerouslyAllowBrowser: fields.dangerouslyAllowBrowser ?? false,
         fetch: withUserAgent,
@@ -372,6 +373,15 @@ export class NaceClassifier extends Runnable<
       writable: false,
       configurable: true,
     });
+  }
+
+  /**
+   * Sent as `User-Agent` and `X-Nace-Client`, so Nace can count traffic per
+   * integration. A prototype getter, so a subclass's override is already in place
+   * when this constructor builds the client.
+   */
+  protected get clientName(): string {
+    return CLIENT_NAME;
   }
 
   /** Who answers, for error messages. */

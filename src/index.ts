@@ -38,6 +38,7 @@ export {
   NaceSearchTool,
   type NaceSearchToolFields,
 } from "./ndi/tools.js";
+export { DEFAULT_RERANK_INSTRUCTIONS, NaceRerank, type NaceRerankFields } from "./rerank.js";
 export {
   NaceLowConfidenceError,
   NaceRouter,

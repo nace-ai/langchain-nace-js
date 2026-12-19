@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-19)
+
+- `NaceRerank`: a document compressor (`BaseDocumentCompressor`) for RAG. It asks Drex one yes/no question per passage ("Does this passage help answer the question?"), all in one `/v1/systemone` request (split into concurrent requests of 512 above that), and returns new `Document`s ordered by the probability of yes, with it as `metadata.relevanceScore`. Options: `topN`, `minProbability`, `instructions`, and the classifier's model, key and endpoint options. A response that doesn't answer every passage with a probability raises `NaceAPIResponseValidationError`. Works with `ContextualCompressionRetriever`; see the README and `examples/rerank.ts`.
+- `NaceRerank` sends `User-Agent` and `X-Nace-Client: langchain-nace-js-rerank/<version>`, so Nace counts reranking apart from classification.
+
 ## 0.3.0
 
 - The default model is `drex-latest`, Drex's alias for its newest model (`drex-max-v2` today). It was `drex-max`, an id Drex retired. Drex answered it with its replacement, so results don't change, but OpenRouter stopped serving `nace-ai/drex-max` on 2026-12-19. Pin `drex-max-v2` if you need results that never change.

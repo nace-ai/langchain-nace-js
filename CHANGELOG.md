@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- The default model is `drex-latest`, Drex's alias for its newest model (`drex-max-v2` today). It was `drex-max`, an id Drex retired. Drex answered it with its replacement, so results don't change, but OpenRouter stopped serving `nace-ai/drex-max` on 2026-12-19. Pin `drex-max-v2` if you need results that never change.
+- Images are no longer refused for `drex-v2.0` and `drex-v1.5`. Both ids are retired, and Drex answers them with `drex-max-v2`, which reads images. `isTextOnly()` and `NaceImageModelError` stay for any text-only model Drex ships later.
+- The README's OpenRouter row names `nace-ai/drex-max-v2`, and it no longer says `drex-latest` is `drex-max-v1.2`. Error messages suggest `model: "drex-latest"`.
+- The live tests use `drex-latest` and `drex-max-v2`, and OpenRouter's `nace-ai/drex-max-v2`.
+
 ## 0.2.0
 
 - NDI (Nace Document Intelligence): `NaceDocumentLoader` (parse a URL, local file or bytes into Markdown `Document`s, whole or chunked by page or section), `NaceExtractTool` (extract JSON-Schema fields from a document, with each field's status, confidence and quoted source text) and `NaceSearchTool` (answer a question over an ingested workspace, with the answer, its confidence and its evidence). The three components share the classifier's credential rules (never OpenRouter), delete the job they create and the file they upload after the read, and are server-side only.

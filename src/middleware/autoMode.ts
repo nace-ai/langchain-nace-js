@@ -339,7 +339,7 @@ export interface NaceAutoModeMiddlewareConfig {
   classifier?: NaceClassifier;
   /** Settings for the classifier the gate builds when `classifier` is not given. */
   classifierOptions?: Omit<NaceClassifierFields, "questions">;
-  /** Drex model id shortcut. Defaults to `drex-max`. */
+  /** Drex model id shortcut. Defaults to `drex-latest`. */
   model?: string;
   /** The questions to ask; see `GateQuestions`. */
   questions?: GateQuestions;
@@ -354,7 +354,7 @@ export interface NaceAutoModeMiddlewareConfig {
   /**
    * `true` sends the newest one or two inline images in the conversation (for
    * computer-use agents); a function returns the images for a call. Needs an
-   * image model such as `drex-max`. Default `false`. A function must not call
+   * image model such as `drex-latest`. Default `false`. A function must not call
    * LangGraph `task()` or `interrupt()`: on a resume it runs again to compare screenshots.
    */
   screenshots?: boolean | ScreenshotSource;
@@ -473,7 +473,7 @@ export function naceAutoModeMiddleware(config: NaceAutoModeMiddlewareConfig = {}
   if (config.screenshots && isTextOnly(classifier.model)) {
     throw new NaceError(
       `screenshots need an image model; ${classifier.model} reads text only. ` +
-        'Use model: "drex-max".',
+        'Use model: "drex-latest".',
     );
   }
   const recentMessages = config.recentMessages ?? 20;

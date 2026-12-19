@@ -9,7 +9,6 @@ import {
   NaceAPIError,
   NaceAuthenticationError,
   NaceClassifier,
-  NaceImageModelError,
   NaceUnprocessableEntityError,
   type Questions,
 } from "../../src/index.js";
@@ -104,9 +103,9 @@ describe.skipIf(!KEY)("Drex contract", () => {
     });
   });
 
-  describe("drex-max images", () => {
+  describe("drex-max-v2 images", () => {
     it("reads one image", async () => {
-      const r = await live("drex-max", {
+      const r = await live("drex-max-v2", {
         questions: { red: { type: "noul", instructions: "Is Image 1 mostly red?" } },
       }).invoke("One image is attached.", { images: [RED] });
       expect(r.nouls.red!.noul).toBeGreaterThan(0.7);
@@ -118,7 +117,7 @@ describe.skipIf(!KEY)("Drex contract", () => {
       [[RED, BLUE], "Image 1"],
       [[BLUE, RED], "Image 2"],
     ])("keeps two images in order (%#)", async (images, expected) => {
-      const r = await live("drex-max", { questions: WHICH_RED }).invoke(
+      const r = await live("drex-max-v2", { questions: WHICH_RED }).invoke(
         "Two images are attached.",
         {
           images,
@@ -146,7 +145,7 @@ describe.skipIf(!KEY)("Drex contract", () => {
           const message = asObject
             ? { role: "user", content }
             : new HumanMessage({ content: content as never });
-          const r = await live("drex-max", { questions: WHICH_RED }).invoke([message as never]);
+          const r = await live("drex-max-v2", { questions: WHICH_RED }).invoke([message as never]);
           expect(r.choices.red!.choice).toBe("Image 2");
           expect(r.usage.imageTokens ?? 0).toBeGreaterThan(0);
         });
@@ -154,31 +153,31 @@ describe.skipIf(!KEY)("Drex contract", () => {
     }
 
     it("reads images from a file path and from bytes", async () => {
-      const r = await live("drex-max", { questions: WHICH_RED }).invoke("Two pictures.", {
+      const r = await live("drex-max-v2", { questions: WHICH_RED }).invoke("Two pictures.", {
         images: [fixture("red.png"), readFileSync(fixture("blue.png"))],
       });
       expect(r.choices.red!.choice).toBe("Image 1");
     });
 
-    it("uses drex-max by default, so images work with no model given", async () => {
+    it("uses drex-latest by default, so images work with no model given", async () => {
       const client = new NaceClient({ apiKey: KEY, ...(BASE_URL ? { baseURL: BASE_URL } : {}) });
-      const card = (await client.models.list()).find((m) => m.name === "drex-max");
-      // A retired drex-max is answered by the model the catalog names in alias_for.
-      const served = card?.alias_for ?? "drex-max";
+      const card = (await client.models.list()).find((m) => m.name === "drex-latest");
+      // drex-latest is answered by the model the catalog names in alias_for.
+      const served = card?.alias_for ?? "drex-latest";
       const classifier = new NaceClassifier({
         apiKey: KEY,
         baseUrl: BASE_URL,
         questions: { red: { type: "noul", instructions: "Is Image 1 red?" } },
       });
       const r = await classifier.invoke("One image.", { images: [RED] });
-      expect(classifier.model).toBe("drex-max");
+      expect(classifier.model).toBe("drex-latest");
       expect(r.model).toBe(served);
       expect(r.nouls.red!.noul).toBeGreaterThan(0.7);
     });
   });
 
   describe("limits and errors", () => {
-    it("accepts more than 16 questions on drex-max", async () => {
+    it("accepts more than 16 questions on drex-max-v2", async () => {
       const questions: Questions = {};
       for (let i = 0; i < 17; i += 1) {
         questions[`q${i}`] = {
@@ -186,23 +185,21 @@ describe.skipIf(!KEY)("Drex contract", () => {
           instructions: `Does the text mention the number ${i}?`,
         };
       }
-      const r = await live("drex-max", { questions }).invoke(TICKET);
+      const r = await live("drex-max-v2", { questions }).invoke(TICKET);
       expect(Object.keys(r.nouls)).toHaveLength(17);
     });
 
-    it("refuses images on drex-v2.0 before sending", async () => {
-      await expect(
-        live("drex-v2.0", { questions: { q: { type: "noul", instructions: "Red?" } } }).invoke(
-          "x",
-          {
-            images: [RED],
-          },
-        ),
-      ).rejects.toThrow(NaceImageModelError);
+    it("sends images on the retired drex-v2.0, which Drex answers with an image model", async () => {
+      const r = await live("drex-v2.0", {
+        questions: { q: { type: "noul", instructions: "Is Image 1 red?" } },
+      }).invoke("x", { images: [RED] });
+      expect(r.nouls.q!.noul).toBeGreaterThan(0.7);
     });
 
     it("shows a 422 as path: message", async () => {
-      const error = await live("drex-v2.0", { questions: { q: { type: "rank", criteria: ["a"] } } })
+      const error = await live("drex-latest", {
+        questions: { q: { type: "rank", criteria: ["a"] } },
+      })
         .invoke(TICKET)
         .catch((e) => e);
       expect(error).toBeInstanceOf(NaceUnprocessableEntityError);
@@ -248,7 +245,7 @@ describe.skipIf(!KEY)("Drex contract", () => {
     });
 
     it("lets Drex refuse 9 images", async () => {
-      const error = await live("drex-max", {
+      const error = await live("drex-max-v2", {
         questions: { q: { type: "noul", instructions: "Red?" } },
       })
         .invoke("x", { images: Array(9).fill(RED) })
@@ -258,7 +255,7 @@ describe.skipIf(!KEY)("Drex contract", () => {
     });
 
     it("lets Drex refuse a body over 4 MiB", async () => {
-      const error = await live("drex-v2.0", {
+      const error = await live("drex-latest", {
         questions: { q: { type: "noul", instructions: "?" } },
         maxRetries: 0,
       })
@@ -275,7 +272,7 @@ describe.skipIf(!KEY)("Drex contract", () => {
         { length: 20 },
         (_, i) => `Order #${i}: ${i % 2 ? "refund please" : "where is my package"}`,
       );
-      const results = await live("drex-v2.0", {
+      const results = await live("drex-latest", {
         questions: { refund: { type: "noul", instructions: "Refund request?" } },
       }).batch(texts);
       expect(results.map((r) => r.nouls.refund!.noul > 0.5)).toEqual(
@@ -300,7 +297,7 @@ describe.skipIf(!KEY)("Drex contract", () => {
     });
 
     it("reads JSON state with messages inside and long questions", async () => {
-      const r = await live("drex-v2.0", {
+      const r = await live("drex-latest", {
         questions: {
           churn: {
             type: "noul",

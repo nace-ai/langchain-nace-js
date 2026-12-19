@@ -220,7 +220,7 @@ class Encoder {
     if (this.images === "error") {
       throw new NaceImageModelError(
         "The state holds an image, but this model reads text only. " +
-          'Use an image model such as model: "drex-max".',
+          'Use an image model such as model: "drex-latest".',
       );
     }
     this.lifted.push(toDrexImage(block));

@@ -24,7 +24,7 @@ function openrouter(model: string, questions: Questions, apiKey = OPENROUTER_KEY
 }
 
 describe.skipIf(!OPENROUTER_KEY)("OpenRouter", () => {
-  it.each(["nace-ai/drex-v2.0", "nace-ai/drex-max"])("answers text on %s", async (model) => {
+  it.each(["nace-ai/drex-max-v2"])("answers text on %s", async (model) => {
     const r = await openrouter(model, {
       refund: { type: "noul", instructions: "Refund request?" },
     }).invoke("I was charged twice, refund please");
@@ -32,7 +32,7 @@ describe.skipIf(!OPENROUTER_KEY)("OpenRouter", () => {
   });
 
   it("sends images in the state content array", async () => {
-    const r = await openrouter("nace-ai/drex-max", WHICH_RED).invoke("Two images.", {
+    const r = await openrouter("nace-ai/drex-max-v2", WHICH_RED).invoke("Two images.", {
       images: [BLUE, RED],
     });
     expect(r.choices.red!.choice).toBe("Image 2");
@@ -42,17 +42,17 @@ describe.skipIf(!OPENROUTER_KEY)("OpenRouter", () => {
     const refund: Questions = { q: { type: "noul", instructions: "Refund?" } };
     const fail = (c: NaceClassifier) => c.invoke("refund please").catch((e) => e);
     const badKey = await fail(
-      openrouter("nace-ai/drex-v2.0", refund, `sk-or-v1-${"0".repeat(64)}`),
+      openrouter("nace-ai/drex-max-v2", refund, `sk-or-v1-${"0".repeat(64)}`),
     );
     const unknown = await fail(openrouter("nace-ai/drex-v99.9", refund));
     const criteria = Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`label${i}`, null]));
     const many = await fail(
-      openrouter("nace-ai/drex-max", {
+      openrouter("nace-ai/drex-max-v2", {
         q: { type: "choice", instructions: "Which label?", criteria },
       }),
     );
     const badType = await fail(
-      openrouter("nace-ai/drex-v2.0", { q: { type: "rank", criteria: ["a"] } }),
+      openrouter("nace-ai/drex-max-v2", { q: { type: "rank", criteria: ["a"] } }),
     );
     expect(badKey).toBeInstanceOf(NaceAuthenticationError);
     expect(unknown).toBeInstanceOf(NaceBadRequestError);
@@ -90,7 +90,7 @@ describe.skipIf(!KEY)("uploaded files as images", () => {
   });
 
   it("reads uploaded files in both orders", async () => {
-    const max = live("drex-max", { questions: WHICH_RED });
+    const max = live("drex-max-v2", { questions: WHICH_RED });
     const first = await max.invoke("Two uploaded images.", { images: [files.red!, files.blue!] });
     const second = await max.invoke("Two uploaded images.", { images: [files.blue!, files.red!] });
     expect(first.choices.red!.choice).toBe("Image 1");
@@ -100,7 +100,7 @@ describe.skipIf(!KEY)("uploaded files as images", () => {
   it("reads a workspace_file reference", async () => {
     const blue = files.blue!;
     const ref = { type: "workspace_file", workspace_id: blue.workspace_id, file_id: blue.file_id };
-    const r = await live("drex-max", { questions: WHICH_RED }).invoke("Two images.", {
+    const r = await live("drex-max-v2", { questions: WHICH_RED }).invoke("Two images.", {
       images: [ref, files.red!],
     });
     expect(r.choices.red!.choice).toBe("Image 2");

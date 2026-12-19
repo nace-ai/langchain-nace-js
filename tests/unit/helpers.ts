@@ -119,3 +119,6 @@ export class ScriptedChatModel extends BaseChatModel {
     return { generations: [{ message, text: message.text }] };
   }
 }
+
+/** A model id tests mark as text only; Drex serves no text-only model today. */
+export const TEXT_ONLY_TEST_MODEL = "drex-text-only-test";

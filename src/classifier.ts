@@ -30,10 +30,11 @@ import {
 import { CLIENT_NAME } from "./version.js";
 
 /**
- * The default model is Drex Max, moved to the newest flagship with each Drex
- * release. Pin a model with `model` or `NACE_DEFAULT_DECISION_MODEL`.
+ * `drex-latest` is Drex's alias for its newest model, so the default moves with
+ * Drex releases without a package release. Pin a model with `model` or
+ * `NACE_DEFAULT_DECISION_MODEL`.
  */
-export const DEFAULT_MODEL = "drex-max";
+export const DEFAULT_MODEL = "drex-latest";
 export const DEFAULT_BASE_URL = "https://console.nace.ai";
 /** Drex may take up to 55 s to answer, so each attempt gets 60 s by default. */
 export const DEFAULT_TIMEOUT_MS = 60_000;
@@ -43,12 +44,14 @@ const DEFAULT_MAX_CONCURRENCY = 8;
 const RESERVED_BODY_FIELDS = ["model", "state", "questions", "images"] as const;
 
 /**
- * Released, pinned versions known to read text only. Facts about pinned
- * versions never change; every other model id is sent as given and Drex decides.
+ * Model ids known to read text only. Empty: Drex retired its text-only models
+ * (drex-v1.5, drex-v2.0) and answers requests that name them with an
+ * image-capable model, so images are never refused here. Every model id is sent
+ * as given and Drex decides. Exported for tests; not part of the package API.
  */
-const TEXT_ONLY_MODELS = new Set(["drex-v1.5", "drex-v2.0"]);
+export const TEXT_ONLY_MODELS = new Set<string>();
 
-/** Whether `model` is a released version known to read text only. */
+/** Whether `model` is known to read text only. */
 export function isTextOnly(model: string): boolean {
   const name = model.split("/").pop() ?? model;
   return TEXT_ONLY_MODELS.has(name.replace(/^~/, ""));
@@ -163,8 +166,8 @@ export interface NaceClassifierFields {
   questions?: Questions;
   /**
    * Drex model id, sent as given. Defaults to `NACE_DEFAULT_DECISION_MODEL`,
-   * else `drex-max` (reads images; up to 512 questions per request).
-   * `drex-v2.0` is text-only and has the same question-count limit.
+   * else `drex-latest`, Drex's alias for its newest model (`drex-max-v2`
+   * today, which reads text and images; up to 512 questions per request).
    */
   model?: string;
   /**
@@ -203,7 +206,7 @@ export interface NaceClassifierCallOptions extends RunnableConfig {
   /**
    * Images every question sees, in order, as "Image 1", "Image 2", and so on.
    * Images found in messages are numbered after these. Image models only (such
-   * as `drex-max`).
+   * as `drex-latest`).
    */
   images?: ImageLike[];
   /** Questions for this call, in place of the constructor's. */
@@ -217,8 +220,7 @@ export interface NaceClassifierCallOptions extends RunnableConfig {
  * full probabilities, so thresholds stay in your code.
  *
  * Any model id is accepted and sent as given; Drex enforces each model's
- * limits and the error explains what to change. Images are refused before
- * sending only for models known to read text only (`drex-v1.5`, `drex-v2.0`).
+ * limits and the error explains what to change.
  *
  * @example
  * ```ts
@@ -499,7 +501,7 @@ export class NaceClassifier extends Runnable<
     if (explicit.length > 0 && textOnly) {
       throw new NaceImageModelError(
         `${this.model} reads text only, so it can't take images. ` +
-          'Use an image model such as model: "drex-max".',
+          'Use an image model such as model: "drex-latest".',
       );
     }
     const encoded = encodeState(state, {

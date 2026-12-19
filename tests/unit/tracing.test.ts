@@ -25,7 +25,7 @@ describe("tracing", () => {
     expect(run.name).toBe("NaceClassifier");
     expect(run.extra?.metadata).toMatchObject({
       ls_provider: "nace",
-      ls_model_name: "drex-max",
+      ls_model_name: "drex-latest",
       team: "support",
     });
     expect(run.outputs).toMatchObject({

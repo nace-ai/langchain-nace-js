@@ -10,7 +10,7 @@ export const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY_LIVE?.trim() || und
 export const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY?.trim() || undefined;
 export const FIREWORKS_KEY = process.env.FIREWORKS_API_KEY?.trim() || undefined;
 
-export const MODELS = ["drex-v2.0", "drex-max"] as const;
+export const MODELS = ["drex-latest", "drex-max-v2"] as const;
 
 export function fixture(name: string): string {
   return fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));

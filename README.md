@@ -105,7 +105,7 @@ Change the imports and set `NACE_API_KEY`. Question objects, constructor options
 
 | `@langchain/typesafe`                                                                                                  | `@nace-ai/langchain-nace`                                     |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `TypeSafeClassifier`                                                                                                   | `NaceClassifier` (default model `drex-max`)                   |
+| `TypeSafeClassifier`                                                                                                   | `NaceClassifier` (default model `drex-latest`)                |
 | question objects; `Noul`, `Choice`, `Score`                                                                            | the same                                                      |
 | constructor options (`questions`, `model`, `apiKey`, `baseUrl`, `timeout`, `fetch`, `maxRetries`, `maxConcurrency`, …) | the same                                                      |
 | `model`, `answers`, `usage`, `requestId`, `nouls`, `choices`, `scores`                                                 | the same, plus `evaluationTimeMs`, `usage.imageTokens`, `raw` |
@@ -128,7 +128,7 @@ What behaves differently, on purpose:
 | ------------------------------- | --------------------- | --------------------- |
 | **`drex-latest`** (recommended) | text, JSON and images | up to 512             |
 
-`drex-latest` is the alias for the current Drex model, `drex-max-v1.2`. The package default is still `drex-max`, a retired id; `drex-v2.0` and `drex-v1.5` are retired too, and Drex answers all three with `drex-max-v1.2`. Any other model id is sent as given (including models released later). Drex enforces each model's limits, and its errors say what to change. Pin a model with `model` or `NACE_DEFAULT_DECISION_MODEL`. The package default moves to the newest flagship with each Drex release, so pin one if you need results that never change.
+The package default is `drex-latest`, Drex's alias for its newest model (`drex-max-v2` today). Any other model id is sent as given (including models released later). Drex enforces each model's limits, and its errors say what to change. Pin a model with `model` or `NACE_DEFAULT_DECISION_MODEL`. `drex-latest` moves to the newest model with each Drex release, so pin a version such as `drex-max-v2` if you need results that never change.
 
 ## Images (Drex Max)
 
@@ -153,7 +153,7 @@ await damage.invoke("Two product photos.", {
   - provider blocks: OpenAI `input_image`, Anthropic `source`, Google `media`;
   - files uploaded with [`nace-sdk`](https://www.npmjs.com/package/nace-sdk).
 - **Images inside messages** are moved to `images` automatically and referred to as "Image N". This works for message objects and for plain `{ role, content: [...] }` objects.
-- **Never dropped silently.** Remote URLs are refused, because Drex doesn't fetch them. Images sent to a text-only model (`drex-v2.0`, `drex-v1.5`) throw `NaceImageModelError` before anything is sent.
+- **Never dropped silently.** Remote URLs are refused, because Drex doesn't fetch them.
 
 ## Routing
 
@@ -320,11 +320,11 @@ The router picks the model once per run. Below `minConfidence` (default 0.6), or
 
 ## Backends
 
-| Backend                   | `baseUrl`                      | Notes                                                                                      |
-| ------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------ |
-| Nace (default)            | `https://console.nace.ai`      | or `NACE_BASE_URL`                                                                         |
-| OpenRouter                | `https://openrouter.ai/api/v1` | models `nace-ai/drex-v2.0`, `nace-ai/drex-max`; images are sent the way OpenRouter expects |
-| TypeSafe-compatible hosts | the host's System One root     | same request format as Nace                                                                |
+| Backend                   | `baseUrl`                      | Notes                                                                   |
+| ------------------------- | ------------------------------ | ----------------------------------------------------------------------- |
+| Nace (default)            | `https://console.nace.ai`      | or `NACE_BASE_URL`                                                      |
+| OpenRouter                | `https://openrouter.ai/api/v1` | model `nace-ai/drex-max-v2`; images are sent the way OpenRouter expects |
+| TypeSafe-compatible hosts | the host's System One root     | same request format as Nace                                             |
 
 Every request sends `User-Agent` and `X-Nace-Client: langchain-nace-js/<version>`. On OpenRouter it also sends `HTTP-Referer` and `X-OpenRouter-Title`.
 

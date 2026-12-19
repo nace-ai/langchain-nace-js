@@ -68,10 +68,10 @@ if (process.env.NACE_API_KEY) {
     .invoke("One image.", { images: [${JSON.stringify(red)}] });
   if (!(img.nouls.red.noul > 0.7)) throw new Error("image not read");
   console.log("esm: live image ok", img.model);
-  const v2 = new NaceClassifier({ model: "drex-v2.0", questions: { q: { type: "noul", instructions: "?" } } });
-  try { await v2.invoke("x", { images: [${JSON.stringify(red)}] }); throw new Error("v2 accepted an image"); }
+  const remote = new NaceClassifier({ questions: { q: { type: "noul", instructions: "?" } } });
+  try { await remote.invoke("x", { images: ["https://example.com/cat.png"] }); throw new Error("a remote image URL was accepted"); }
   catch (e) { if (!NaceError.isInstance(e)) throw e; }
-  console.log("esm: text-only refusal ok");
+  console.log("esm: remote image refusal ok");
 }
 `,
 );

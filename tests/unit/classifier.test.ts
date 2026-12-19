@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { inspect } from "node:util";
 
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
-import { afterEach, describe, expect, it, vi } from "vitest";
-
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { TEXT_ONLY_MODELS } from "../../src/classifier.js";
 import {
   NaceAuthenticationError,
   NaceClassifier,
@@ -19,7 +19,7 @@ import {
   NaceUnprocessableEntityError,
   VERSION,
 } from "../../src/index.js";
-import { fakeDrex, offline, okBody, PNG_1x1 } from "./helpers.js";
+import { fakeDrex, offline, okBody, PNG_1x1, TEXT_ONLY_TEST_MODEL } from "./helpers.js";
 
 const URGENT = { urgent: { type: "noul" as const, instructions: "Is this urgent?" } };
 
@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe("request", () => {
-  it("posts state, questions and the default model drex-max", async () => {
+  it("posts state, questions and the default model drex-latest", async () => {
     const drex = fakeDrex();
     const classifier = new NaceClassifier(offline(drex.fetch, { questions: URGENT }));
     await classifier.invoke("My payouts are failing");
@@ -36,7 +36,7 @@ describe("request", () => {
     const [request] = drex.requests;
     expect(request!.url).toBe("https://drex.test/v1/systemone");
     expect(request!.body).toEqual({
-      model: "drex-max",
+      model: "drex-latest",
       state: "My payouts are failing",
       questions: { urgent: { type: "noul", instructions: "Is this urgent?" } },
     });
@@ -259,10 +259,34 @@ describe("images", () => {
     ).rejects.toThrow(NaceImageError);
   });
 
+  it.each(["drex-v2.0", "drex-v1.5"])(
+    "sends images on the retired id %s, which Drex answers with an image model",
+    async (model) => {
+      const drex = fakeDrex();
+      await new NaceClassifier(offline(drex.fetch, { questions: URGENT, model })).invoke(
+        [
+          {
+            role: "user",
+            content: [
+              { type: "image_url", image_url: { url: `data:image/png;base64,${PNG_1x1}` } },
+            ],
+          },
+        ],
+        { images: [PNG_1x1] },
+      );
+      expect(drex.requests).toHaveLength(1);
+      expect(drex.requests[0]!.body.images).toHaveLength(2);
+    },
+  );
+
   it("refuses images on text-only models before sending", async () => {
+    TEXT_ONLY_MODELS.add(TEXT_ONLY_TEST_MODEL);
+    onTestFinished(() => {
+      TEXT_ONLY_MODELS.delete(TEXT_ONLY_TEST_MODEL);
+    });
     const drex = fakeDrex();
     const classifier = new NaceClassifier(
-      offline(drex.fetch, { questions: URGENT, model: "drex-v2.0" }),
+      offline(drex.fetch, { questions: URGENT, model: TEXT_ONLY_TEST_MODEL }),
     );
     await expect(classifier.invoke("x", { images: [PNG_1x1] })).rejects.toThrow(
       NaceImageModelError,
@@ -276,7 +300,7 @@ describe("images", () => {
       ]),
     ).rejects.toThrow(NaceImageModelError);
     const prefixed = new NaceClassifier(
-      offline(drex.fetch, { questions: URGENT, model: "nace-ai/drex-v2.0" }),
+      offline(drex.fetch, { questions: URGENT, model: `nace-ai/${TEXT_ONLY_TEST_MODEL}` }),
     );
     await expect(prefixed.invoke("x", { images: [PNG_1x1] })).rejects.toThrow(NaceImageModelError);
     expect(drex.requests).toHaveLength(0);
@@ -305,7 +329,7 @@ describe("response", () => {
       }),
     );
     const r = await classifier.invoke("x");
-    expect(r.model).toBe("drex-max");
+    expect(r.model).toBe("drex-latest");
     expect(r.nouls.urgent!.noul).toBe(0.9);
     expect(r.choices.team!.probabilities).toEqual({ billing: 0.8, tech: 0.2 });
     expect(r.scores.risk!.legend).toEqual({ "0": "low", "1": "mid", "2": "high" });
@@ -339,7 +363,7 @@ describe("configuration", () => {
     const drex = fakeDrex();
     await new NaceClassifier({ questions: URGENT, fetch: drex.fetch }).invoke("x");
     expect(drex.requests[0]!.url).toBe("https://console.nace.ai/v1/systemone");
-    expect(drex.requests[0]!.body.model).toBe("drex-max");
+    expect(drex.requests[0]!.body.model).toBe("drex-latest");
   });
 
   it("requires an API key", () => {

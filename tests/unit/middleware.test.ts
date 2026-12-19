@@ -2,16 +2,25 @@ import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { tool } from "@langchain/core/tools";
 import { Command, MemorySaver } from "@langchain/langgraph";
 import { createAgent } from "langchain";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import * as z from "zod/v4";
 
+import { TEXT_ONLY_MODELS } from "../../src/classifier.js";
 import { NaceClassifier } from "../../src/index.js";
 import {
   naceAutoModeMiddleware,
   naceModelRouterMiddleware,
   thresholdPolicy,
 } from "../../src/middleware/index.js";
-import { fakeDrex, offline, okBody, PNG_1x1, type Reply, ScriptedChatModel } from "./helpers.js";
+import {
+  fakeDrex,
+  offline,
+  okBody,
+  PNG_1x1,
+  type Reply,
+  ScriptedChatModel,
+  TEXT_ONLY_TEST_MODEL,
+} from "./helpers.js";
 
 /** A Drex reply for the gate: risk level 0..4, P(destructive), P(asked for). */
 function gate(
@@ -340,9 +349,13 @@ describe("naceAutoModeMiddleware", () => {
   });
 
   it("refuses screenshots with a text-only model", () => {
+    TEXT_ONLY_MODELS.add(TEXT_ONLY_TEST_MODEL);
+    onTestFinished(() => {
+      TEXT_ONLY_MODELS.delete(TEXT_ONLY_TEST_MODEL);
+    });
     expect(() =>
       naceAutoModeMiddleware({
-        classifierOptions: offline(fakeDrex().fetch, { model: "drex-v2.0" }),
+        classifierOptions: offline(fakeDrex().fetch, { model: TEXT_ONLY_TEST_MODEL }),
         screenshots: true,
       }),
     ).toThrow(/screenshots need an image model/);

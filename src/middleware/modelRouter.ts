@@ -50,7 +50,7 @@ export interface NaceModelRouterMiddlewareConfig {
   classifier?: NaceClassifier;
   /** Settings for the classifier the router builds when `classifier` is not given. */
   classifierOptions?: Omit<NaceClassifierFields, "questions">;
-  /** Drex model id shortcut. Defaults to `drex-max`. */
+  /** Drex model id shortcut. Defaults to `drex-latest`. */
   model?: string;
 }
 

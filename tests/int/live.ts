@@ -8,7 +8,6 @@ export const KEY = process.env.NACE_API_KEY_LIVE?.trim() || undefined;
 export const BASE_URL = process.env.NACE_BASE_URL_LIVE?.trim() || undefined;
 export const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY_LIVE?.trim() || undefined;
 export const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY?.trim() || undefined;
-export const FIREWORKS_KEY = process.env.FIREWORKS_API_KEY?.trim() || undefined;
 
 export const MODELS = ["drex-latest", "drex-max-v2"] as const;
 

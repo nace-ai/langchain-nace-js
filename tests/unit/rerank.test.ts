@@ -4,12 +4,18 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RERANK_INSTRUCTIONS,
   NaceAPIResponseValidationError,
+  NaceBadRequestError,
   NaceError,
   NaceRerank,
   type NaceRerankFields,
   VERSION,
 } from "../../src/index.js";
-import { fakeDrex, offline, okBody } from "./helpers.js";
+import {
+  chunkPassages,
+  MAX_PASSAGE_BYTES_PER_REQUEST,
+  MAX_PASSAGES_PER_REQUEST,
+} from "../../src/rerank.js";
+import { fakeDrex, offline, okBody, type Reply } from "./helpers.js";
 
 /** A fake Drex that answers each `pN` with `scores[pageContent]`. */
 function scoring(scores: Record<string, number>) {
@@ -149,5 +155,130 @@ describe("NaceRerank", () => {
     const drex = scoring({});
     await expect(rerank(drex.fetch).compressDocuments(DOCS, " ")).rejects.toThrow(NaceError);
     expect(drex.requests).toHaveLength(0);
+  });
+
+  it("reads a missing pageContent as an empty passage and any other value as a string", async () => {
+    const drex = scoring({ "": 0.1, "42": 0.7 });
+    const docs = [
+      { metadata: {} } as unknown as Document,
+      { pageContent: 42, metadata: {} } as unknown as Document,
+    ];
+    const ranked = await rerank(drex.fetch).compressDocuments(docs, "q");
+    const questions = drex.requests[0]!.body.questions;
+    expect(questions.p0.instructions).toBe(`${DEFAULT_RERANK_INSTRUCTIONS}\n\nPassage:\n`);
+    expect(questions.p1.instructions).toBe(`${DEFAULT_RERANK_INSTRUCTIONS}\n\nPassage:\n42`);
+    expect(ranked.map((d) => d.metadata.relevanceScore)).toEqual([0.7, 0.1]);
+  });
+
+  it("splits by size too, and maps every answer back to its document across uneven requests", async () => {
+    // 3 passages of ~250 KB fill a 600 KB request two at a time; the small ones follow.
+    const big = (i: number) => `big${i} ${"x".repeat(250_000)}`;
+    const texts = [big(0), "s0", big(1), big(2), "s1", "s2", big(3)];
+    const scores = Object.fromEntries(texts.map((t, i) => [t, (i + 1) / 10]));
+    const drex = scoring(scores);
+    const docs = texts.map((pageContent, i) => new Document({ pageContent, id: `d${i}` }));
+    const ranked = await rerank(drex.fetch).compressDocuments(docs, "q");
+    const sizes = drex.requests.map((r) => Object.keys(r.body.questions).length);
+    expect(sizes).toEqual([3, 4]);
+    for (const request of drex.requests) {
+      expect(
+        new TextEncoder().encode(JSON.stringify(request.body.questions)).byteLength,
+      ).toBeLessThan(MAX_PASSAGE_BYTES_PER_REQUEST + 1_000);
+    }
+    expect(ranked.map((d) => [d.id, d.metadata.relevanceScore])).toEqual(
+      [6, 5, 4, 3, 2, 1, 0].map((i) => [`d${i}`, (i + 1) / 10]),
+    );
+  });
+
+  it("keeps at most 8 requests in flight by default, and maxConcurrency when set", async () => {
+    for (const [fields, expected] of [
+      [{}, 8],
+      [{ maxConcurrency: 2 }, 2],
+    ] as const) {
+      let inFlight = 0;
+      let peak = 0;
+      const drex = fakeDrex(
+        Array.from({ length: 12 }, () => (body: any): Reply => {
+          inFlight += 1;
+          peak = Math.max(peak, inFlight);
+          setTimeout(() => (inFlight -= 1), 20);
+          return { body: okBody(body), delayMs: 20 };
+        }),
+      );
+      // Each passage is over half the size budget, so each goes in its own request.
+      const docs = Array.from(
+        { length: 12 },
+        (_, i) => new Document({ pageContent: `${i}${"y".repeat(320_000)}` }),
+      );
+      const ranked = await rerank(drex.fetch, fields).compressDocuments(docs, "q");
+      expect(drex.requests).toHaveLength(12);
+      expect(ranked).toHaveLength(12);
+      expect(peak).toBe(expected);
+    }
+  });
+
+  it("rejects at the first failed request and never sends the requests not yet started", async () => {
+    const drex = fakeDrex([
+      { status: 400, body: { error: { message: "bad" } }, delayMs: 5 },
+      ...Array.from(
+        { length: 19 },
+        () =>
+          (body: any): Reply => ({ body: okBody(body), delayMs: 50 }),
+      ),
+    ]);
+    const docs = Array.from(
+      { length: 20 },
+      (_, i) => new Document({ pageContent: `${i}${"z".repeat(320_000)}` }),
+    );
+    await expect(
+      rerank(drex.fetch, { maxRetries: 0 }).compressDocuments(docs, "q"),
+    ).rejects.toBeInstanceOf(NaceBadRequestError);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    // Only the first 8 were ever sent: the failure stopped the other 12.
+    expect(drex.requests).toHaveLength(8);
+  });
+});
+
+describe("chunkPassages", () => {
+  it("closes a request at 512 passages", () => {
+    expect(chunkPassages(Array(512).fill("a"))).toEqual([[0, 512]]);
+    expect(chunkPassages(Array(513).fill("a"))).toEqual([
+      [0, 512],
+      [512, 513],
+    ]);
+    expect(MAX_PASSAGES_PER_REQUEST).toBe(512);
+  });
+
+  it("closes a request before it passes 600,000 bytes", () => {
+    const passages = Array(300).fill("w".repeat(4_000));
+    const chunks = chunkPassages(passages);
+    expect(chunks.length).toBeGreaterThanOrEqual(2);
+    expect(chunks[0]).toEqual([0, 150]);
+    expect(chunks.flat()).toEqual([0, 150, 150, 300]);
+    for (const [start, end] of chunks) {
+      expect((end - start) * 4_000).toBeLessThanOrEqual(MAX_PASSAGE_BYTES_PER_REQUEST);
+    }
+  });
+
+  it("sends an oversize passage alone, in order", () => {
+    const huge = "h".repeat(MAX_PASSAGE_BYTES_PER_REQUEST + 1);
+    expect(chunkPassages(["a", "b", huge, "c"])).toEqual([
+      [0, 2],
+      [2, 3],
+      [3, 4],
+    ]);
+    expect(chunkPassages([huge])).toEqual([[0, 1]]);
+  });
+
+  it("counts UTF-8 bytes, not characters", () => {
+    // "é" is 2 bytes and "😀" is 4, so each passage here is 20 bytes: two fill a 40-byte budget.
+    expect(chunkPassages(["é".repeat(10), "é".repeat(10), "é".repeat(10)], 512, 40)).toEqual([
+      [0, 2],
+      [2, 3],
+    ]);
+    expect(chunkPassages(["😀".repeat(5), "😀".repeat(5), "a"], 512, 40)).toEqual([
+      [0, 2],
+      [2, 3],
+    ]);
   });
 });

@@ -181,7 +181,7 @@ const chain = router.branch(
 
 ## Rerank retrieved documents
 
-`NaceRerank` is a document compressor. For each retrieved passage it asks Drex one yes/no question, "Does this passage help answer the question?", and sorts the passages by the probability of yes. All passages go in one request (Drex takes up to 512 questions per request; longer lists are split and sent at once). Each returned document is a new `Document` with that probability as `metadata.relevanceScore`.
+`NaceRerank` is a document compressor. For each retrieved passage it asks Drex one yes/no question, "Does this passage help answer the question?", and sorts the passages by the probability of yes. All passages go in one request when they fit: a request holds at most 512 passages and 600,000 UTF-8 bytes of questions (inside Drex's 512-question, 4 MiB and per-model token limits), so longer lists are split into several requests, at most `maxConcurrency` (default 8) in flight, and the first failure stops the rest and rejects. A passage larger than 600,000 bytes on its own is sent alone, untruncated, and Drex answers or refuses it. Each returned document is a new `Document` with that probability as `metadata.relevanceScore`.
 
 ```ts
 import { ContextualCompressionRetriever } from "@langchain/classic/retrievers/contextual_compression";
@@ -195,9 +195,10 @@ const docs = await retriever.invoke("How do I rotate an API key?");
 docs[0].metadata.relevanceScore; // 0.98
 ```
 
-- **`minProbability`** drops passages below it. A passage's probability depends only on the question and that passage, not on the other candidates, so one threshold means the same on every query, and a query with no good passage can return none.
+- **`minProbability`** drops passages below it. Each passage gets its own probability of helping answer the query, so a threshold can keep five passages, one, or none. The other passages in the request and their order can shift a score slightly, so choose the threshold on representative queries and pin the model (for example `drex-max-v2`) if you rely on it.
 - **`topN`** keeps at most that many; unset keeps every passage that passes the threshold.
-- **`instructions`** replaces the question asked about each passage. Model, key and endpoint options are the classifier's (default model `drex-latest`).
+- **`instructions`** replaces the question asked about each passage. Model, key, endpoint and `maxConcurrency` options are the classifier's (default model `drex-latest`, an alias that moves to Drex's newest model on announced dates).
+- A document whose `pageContent` is missing is ranked as an empty passage, and any other non-string value as `String(value)`, as LangChain's `Document` does.
 
 See [`examples/rerank.ts`](https://github.com/nace-ai/langchain-nace-js/blob/main/examples/rerank.ts).
 

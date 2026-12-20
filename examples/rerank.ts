@@ -6,6 +6,11 @@
  * question, sorts by that probability and keeps the ones above `minProbability`.
  * Here the candidates are a fixed list, so the run is reproducible.
  *
+ * Each passage gets its own probability of helping answer the query, so a threshold
+ * can keep five passages, one, or none. The other passages in the request and their
+ * order can shift a score slightly, so choose the threshold on representative queries
+ * and pin the model (for example `drex-max-v2`) if you rely on it.
+ *
  *     export NACE_API_KEY=nace_sk_...
  *     npx tsx examples/rerank.ts
  *

@@ -28,6 +28,7 @@
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🧭 **`NaceClassifier`**                     | A Runnable that answers many questions about one state in a single request, with full probabilities, usage and a request id.                                    |
 | 🔀 **`NaceRouter` / `naceConditionalEdge`** | Route LCEL chains and LangGraph graphs on Drex's choice; send unsure cases to a person.                                                                         |
+| 🏅 **`NaceRerank`**                         | Rerank a retriever's documents by Drex's probability that each one helps answer the question; drop the ones below a threshold.                                  |
 | 📄 **`NaceDocumentLoader`**                 | Parse a document (URL, local file or bytes) into Markdown `Document`s, whole or chunked by page or section, with NDI.                                           |
 | 🧾 **`NaceExtractTool`**                    | Extract JSON-Schema fields from a document; each field comes with its status, confidence and quoted source text.                                                |
 | 🔎 **`NaceSearchTool`**                     | Answer a question over an ingested workspace's files, with the answer, its confidence and the evidence it cites.                                                |
@@ -35,7 +36,7 @@
 | 💸 **`naceModelRouterMiddleware`**          | Pick the cheapest chat model that can handle each run; escalate when unsure.                                                                                    |
 | 🔁 **Drop-in for `@langchain/typesafe`**    | Change the imports and the API key; your code keeps working.                                                                                                    |
 
-**Contents:** [Install](#install) · [Quickstart](#quickstart) · [Switching from TypeSafe](#switching-from-langchaintypesafe) · [Models](#models) · [Images](#images-drex-max) · [Routing](#routing) · [Documents (NDI)](#documents-ndi) · [Agent middleware](#agent-middleware-experimental) · [Backends](#backends) · [Errors](#errors) · [Tracing](#tracing) · [Development](#development)
+**Contents:** [Install](#install) · [Quickstart](#quickstart) · [Switching from TypeSafe](#switching-from-langchaintypesafe) · [Models](#models) · [Images](#images-drex-max) · [Routing](#routing) · [Reranking](#rerank-retrieved-documents) · [Documents (NDI)](#documents-ndi) · [Agent middleware](#agent-middleware-experimental) · [Backends](#backends) · [Errors](#errors) · [Tracing](#tracing) · [Development](#development)
 
 ## Install
 
@@ -177,6 +178,29 @@ const chain = router.branch(
 ```
 
 **LangGraph:** `naceConditionalEdge({ question, state, minConfidence: 0.7 })` is a path function for `addConditionalEdges`. Below the threshold it returns `"human_review"`, so that node can `interrupt()` for a person. See [`examples/langgraph-router.ts`](https://github.com/nace-ai/langchain-nace-js/blob/main/examples/langgraph-router.ts).
+
+## Rerank retrieved documents
+
+`NaceRerank` is a document compressor. For each retrieved passage it asks Drex one yes/no question, "Does this passage help answer the question?", and sorts the passages by the probability of yes. All passages go in one request when they fit: a request holds at most 512 passages and 600,000 UTF-8 bytes of questions (inside Drex's 512-question, 4 MiB and per-model token limits), so longer lists are split into several requests, at most `maxConcurrency` (default 8) in flight, and the first failure stops the rest and rejects. A passage larger than 600,000 bytes on its own is sent alone, untruncated, and Drex answers or refuses it. Each returned document is a new `Document` with that probability as `metadata.relevanceScore`.
+
+```ts
+import { ContextualCompressionRetriever } from "@langchain/classic/retrievers/contextual_compression";
+import { NaceRerank } from "@nace-ai/langchain-nace";
+
+const retriever = new ContextualCompressionRetriever({
+  baseCompressor: new NaceRerank({ topN: 4, minProbability: 0.5 }),
+  baseRetriever: vectorStore.asRetriever(20),
+});
+const docs = await retriever.invoke("How do I rotate an API key?");
+docs[0].metadata.relevanceScore; // 0.98
+```
+
+- **`minProbability`** drops passages below it. Each passage gets its own probability of helping answer the query, so a threshold can keep five passages, one, or none. The other passages in the request and their order can shift a score slightly, so choose the threshold on representative queries and pin the model (for example `drex-max-v2`) if you rely on it.
+- **`topN`** keeps at most that many; unset keeps every passage that passes the threshold.
+- **`instructions`** replaces the question asked about each passage. Model, key, endpoint and `maxConcurrency` options are the classifier's (default model `drex-latest`, an alias that moves to Drex's newest model on announced dates).
+- A document whose `pageContent` is missing is ranked as an empty passage, and any other non-string value as `String(value)`, as LangChain's `Document` does.
+
+See [`examples/rerank.ts`](https://github.com/nace-ai/langchain-nace-js/blob/main/examples/rerank.ts).
 
 ## Documents (NDI)
 

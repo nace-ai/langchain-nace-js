@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- `NaceRerank`: a document compressor (`BaseDocumentCompressor`) for RAG. It asks Drex one yes/no question per passage ("Does this passage help answer the question?"), all in one `/v1/systemone` request when they fit, and returns new `Document`s ordered by the probability of yes, with it as `metadata.relevanceScore`. A request holds at most 512 passages and 600,000 UTF-8 bytes of questions; longer lists are split, sent through the classifier's own `batch` with at most `maxConcurrency` (default 8) in flight, and any failed request stops the rest (unsent requests are not sent, requests in flight are aborted) and rejects with that failure. A passage over 600,000 bytes on its own is sent alone, untruncated. A missing `pageContent` counts as `""`, any other non-string value as `String(value)`. Each passage gets its own probability of helping answer the query, so a threshold can keep five passages, one, or none; the other passages in the request and their order can shift a score slightly, so choose `minProbability` on representative queries and pin the model (for example `drex-max-v2`) if you rely on it. Options: `topN`, `minProbability`, `instructions`, and the classifier's model, key, endpoint and `maxConcurrency` options. A response that doesn't answer every passage with a probability raises `NaceAPIResponseValidationError`. Works with `ContextualCompressionRetriever`; see the README and `examples/rerank.ts`.
+- The live CI job and the nightly live workflow run `examples/rerank.ts`, and run every example even when an integration test fails.
+- `NaceRerank` sends `User-Agent` and `X-Nace-Client: langchain-nace-js-rerank/<version>`, so Nace counts reranking apart from classification.
+
 ## 0.3.0
 
 - The default model is `drex-latest`, Drex's alias for its newest model (`drex-max-v2` today). It was `drex-max`, an id Drex retired. Drex answered it with its replacement, so results don't change, but OpenRouter stopped serving `nace-ai/drex-max` on 2026-12-19. Pin `drex-max-v2` if you need results that never change.

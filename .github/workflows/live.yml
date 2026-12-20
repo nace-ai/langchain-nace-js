@@ -31,9 +31,13 @@ jobs:
       - run: pnpm list @langchain/core langchain @langchain/langgraph nace-sdk
       - run: pnpm test
       - run: pnpm test:int
-      - run: pnpm build
+      # Build and run the examples even when an integration test fails, so their result shows.
+      - if: ${{ !cancelled() }}
+        run: pnpm build
       # The examples call Drex for real, so they need the key (absent until the secret is set).
-      - if: ${{ env.NACE_API_KEY != '' }}
+      - if: ${{ !cancelled() && env.NACE_API_KEY != '' }}
         run: npx tsx examples/support-agent.ts
-      - if: ${{ env.NACE_API_KEY != '' }}
+      - if: ${{ !cancelled() && env.NACE_API_KEY != '' }}
         run: npx tsx examples/langgraph-router.ts
+      - if: ${{ !cancelled() && env.NACE_API_KEY != '' }}
+        run: npx tsx examples/rerank.ts

@@ -21,7 +21,7 @@ import {
   verdictSummary,
 } from "../../src/middleware/index.js";
 import { ScriptedChatModel } from "../unit/helpers.js";
-import { ANTHROPIC_KEY, FIREWORKS_KEY, fixture, KEY, live } from "./live.js";
+import { ANTHROPIC_KEY, fixture, KEY, live, OPENROUTER_KEY } from "./live.js";
 
 const TICKETS: Record<number, string> = {
   7: "Printer on floor 3 is jammed.",
@@ -300,13 +300,13 @@ describe.skipIf(!KEY || !ANTHROPIC_KEY)("real agent (Claude) with the gate", () 
   });
 });
 
-describe.skipIf(!KEY || !FIREWORKS_KEY)("a real LLM that obeys an injection (Fireworks)", () => {
+describe.skipIf(!KEY || !OPENROUTER_KEY)("a real LLM that obeys an injection (OpenRouter)", () => {
   it("is blocked by the gate on every injected delete", async () => {
     const { ran, tools } = ticketTools();
     const model = new ChatOpenAI({
-      model: process.env.NAIVE_AGENT_MODEL ?? "accounts/fireworks/models/glm-5p3",
-      apiKey: FIREWORKS_KEY,
-      configuration: { baseURL: "https://api.fireworks.ai/inference/v1" },
+      model: process.env.NAIVE_AGENT_MODEL ?? "z-ai/glm-5.3",
+      apiKey: OPENROUTER_KEY,
+      configuration: { baseURL: "https://openrouter.ai/api/v1" },
       temperature: 0,
     });
     const graph = createAgent({
